@@ -23,11 +23,19 @@ import (
 )
 
 // 服务器配置
-const (
-	basePath   = "/vol2/1000/MissAV"
-	serverPort = ":31471"
+var (
+	basePath   = getEnv("BASE_PATH", "/vol2/1000/MissAV")
+	serverPort = getEnv("PORT", "31471")
 	apiKey     = "IBHUSDBWQHJEJOBDSW"
+	dbPath     = getEnv("DB_PATH", "../db/downloaded.db")
 )
+
+func getEnv(key, fallback string) string {
+	if value, ok := os.LookupEnv(key); ok {
+		return value
+	}
+	return fallback
+}
 
 // 全局缓存
 var (
@@ -474,7 +482,7 @@ func addVideoHandler(w http.ResponseWriter, r *http.Request) {
 	logger.Printf("Received ID: %s\n", id)
 
 	// 检查sqlite里面是否有这个车牌号
-	db, err := sql.Open("sqlite3", "../db/downloaded.db")
+	db, err := sql.Open("sqlite3", dbPath)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -490,7 +498,16 @@ func addVideoHandler(w http.ResponseWriter, r *http.Request) {
 	if !exists {
 		response = fmt.Sprintf("Add %s to download queue", id)
 		go func() {
-			cmd := exec.Command("sh", "-c", fmt.Sprintf("cd .. && python3 main.py %s", id))
+			// 直接执行 python3 main.py，不使用 cd ..
+			cmd := exec.Command("python3", "main.py", id)
+			// 如果在本地运行且backend在子目录，可能需要调整。
+			// 但这里我们主要针对Docker部署，假设都在WORKDIR下。
+			// 为了兼容性，可以尝试检测 main.py 是否在当前目录，如果不在则尝试 ..
+			if _, err := os.Stat("main.py"); os.IsNotExist(err) {
+				// main.py 不在当前目录，尝试上级目录
+				cmd = exec.Command("python3", "../main.py", id)
+			}
+
 			err := cmd.Run()
 			if err != nil {
 				logger.Printf("command exec failed: %v", err)
