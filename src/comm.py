@@ -10,6 +10,19 @@ project_root = os.path.dirname(os.path.dirname(current_file_path))
 # 获取配置
 with open(project_root+'/cfg/configs.json', 'r', encoding='utf-8') as file:
     configs = json.load(file)
+
+# 环境变量覆盖
+if os.environ.get("SAVE_PATH"):
+    configs["SavePath"] = os.environ.get("SAVE_PATH")
+if os.environ.get("DB_PATH"):
+    configs["DBPath"] = os.environ.get("DB_PATH")
+if os.environ.get("QUEUE_PATH"):
+    configs["QueuePath"] = os.environ.get("QUEUE_PATH")
+if os.environ.get("PROXY") is not None:
+    configs["Proxy"] = os.environ.get("PROXY")
+if os.environ.get("LOG_PATH"):
+    configs["LogPath"] = os.environ.get("LOG_PATH")
+
 logger.info(configs)
 
 # 初始化日志
